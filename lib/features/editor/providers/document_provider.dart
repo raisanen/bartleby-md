@@ -4,19 +4,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class DocumentState {
   final String content;
   final bool isDirty;
+  final String? filePath;
+  final String? fileName;
 
   const DocumentState({
     this.content = '',
     this.isDirty = false,
+    this.filePath,
+    this.fileName,
   });
+
+  /// Whether this is a new unsaved document
+  bool get isNewDocument => filePath == null;
+
+  /// Display name for the document (filename or "Untitled")
+  String get displayName => fileName ?? 'Untitled';
+
+  /// Title with dirty indicator
+  String get windowTitle {
+    final name = displayName;
+    return isDirty ? '$name •' : name;
+  }
 
   DocumentState copyWith({
     String? content,
     bool? isDirty,
+    String? filePath,
+    String? fileName,
+    bool clearFilePath = false,
   }) {
     return DocumentState(
       content: content ?? this.content,
       isDirty: isDirty ?? this.isDirty,
+      filePath: clearFilePath ? null : (filePath ?? this.filePath),
+      fileName: clearFilePath ? null : (fileName ?? this.fileName),
     );
   }
 }
@@ -55,12 +76,39 @@ Start typing to begin your document...
     state = state.copyWith(isDirty: false);
   }
 
-  /// Clear the document
-  void clear() {
+  /// Set the file path after saving
+  void setFilePath(String filePath) {
+    // Extract filename from path
+    final fileName = filePath.split(RegExp(r'[/\\]')).last;
+    state = state.copyWith(
+      filePath: filePath,
+      fileName: fileName,
+      isDirty: false,
+    );
+  }
+
+  /// Create a new document
+  void newDocument() {
     state = const DocumentState(content: '', isDirty: false);
   }
 
-  /// Load new content (e.g., from a file)
+  /// Load content from a file
+  void loadFromFile(String content, String filePath) {
+    final fileName = filePath.split(RegExp(r'[/\\]')).last;
+    state = DocumentState(
+      content: content,
+      isDirty: false,
+      filePath: filePath,
+      fileName: fileName,
+    );
+  }
+
+  /// Clear the document (legacy method for compatibility)
+  void clear() {
+    newDocument();
+  }
+
+  /// Load new content (legacy method for compatibility)
   void loadContent(String content) {
     state = DocumentState(content: content, isDirty: false);
   }

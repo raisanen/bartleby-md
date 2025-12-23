@@ -34,3 +34,34 @@ Constraint: Do not implement File Open/Save yet. Just strictly the in-memory edi
 
 ---
 
+I need to implement File I/O, but maintaining the "Bartleby" minimalistic philosophy: No UI menus, only Keyboard Shortcuts.
+
+Please refer to BARTLEBY_CONTEXT.md and help me implement the following:
+
+1. The Logic Layer (lib/features/file_io/services/file_service.dart):
+
+    - Create a service class to handle platform-specific logic:
+
+        - Windows: Use dart:io and file_picker to read/write files to the disk.
+
+        - Web: Use file_picker to import. For saving, since we can't easily overwrite files in the browser, implement a "Download" trigger (convert string to blob/anchor tag) that saves the current text as a .md file.
+
+2. State Updates (document_provider.dart):
+
+    - Update the existing provider to track the currentFilePath (String, nullable).
+
+    - If currentFilePath is null, "Save" should trigger "Save As".
+
+    - If currentFilePath exists (Windows only), "Save" should overwrite the file silently.
+
+3. The Shortcut Wrapper:
+
+    - Bind the following keys:
+
+        - Ctrl+O: Trigger Open.
+
+        - Ctrl+S: Trigger Save (or Save As if new).
+
+        - Ctrl+Shift+S: Force "Save As".
+
+*Constraint*: Ensure the shortcut logic detects the platform (macOS uses Command, Windows uses Control) so it feels native.

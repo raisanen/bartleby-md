@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/providers/theme_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'features/editor/providers/document_provider.dart';
 import 'features/editor/screens/editor_screen.dart';
 
 void main() {
@@ -43,10 +44,11 @@ class MainShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentTheme = ref.watch(themeProvider);
     final isDark = currentTheme == AppThemeMode.scrivenerDark;
+    final docState = ref.watch(documentProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bartleby'),
+        title: Text(docState.windowTitle),
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
