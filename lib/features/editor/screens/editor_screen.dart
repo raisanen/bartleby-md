@@ -76,6 +76,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     with SingleTickerProviderStateMixin {
   late final LineHighlightController _textController;
   late final TabController _tabController;
+  late final ScrollController _editorScrollController;
+  late final ScrollController _previewScrollController;
+
+  /// Flag to prevent infinite scroll sync loops
+  bool _isSyncingScroll = false;
 
   /// Breakpoint for switching between split view and tab view
   static const double _splitViewBreakpoint = 800.0;
@@ -94,6 +99,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
 
+    // Initialize scroll controllers for synchronized scrolling
+    _editorScrollController = ScrollController();
+    _previewScrollController = ScrollController();
+    _editorScrollController.addListener(_onEditorScroll);
+    _previewScrollController.addListener(_onPreviewScroll);
+
     // Initialize controller with current document content
     // Colors will be updated in didChangeDependencies when context is available
     final initialContent = ref.read(documentProvider).content;
@@ -106,6 +117,40 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
 
     // Listen to selection changes to update highlighting
     _textController.addListener(_onSelectionChanged);
+  }
+
+  /// Sync preview scroll when editor scrolls
+  void _onEditorScroll() {
+    if (_isSyncingScroll) return;
+    if (!_editorScrollController.hasClients || !_previewScrollController.hasClients) return;
+
+    final editorMax = _editorScrollController.position.maxScrollExtent;
+    if (editorMax <= 0) return;
+
+    final scrollRatio = _editorScrollController.offset / editorMax;
+    final previewMax = _previewScrollController.position.maxScrollExtent;
+    final targetOffset = (scrollRatio * previewMax).clamp(0.0, previewMax);
+
+    _isSyncingScroll = true;
+    _previewScrollController.jumpTo(targetOffset);
+    _isSyncingScroll = false;
+  }
+
+  /// Sync editor scroll when preview scrolls
+  void _onPreviewScroll() {
+    if (_isSyncingScroll) return;
+    if (!_editorScrollController.hasClients || !_previewScrollController.hasClients) return;
+
+    final previewMax = _previewScrollController.position.maxScrollExtent;
+    if (previewMax <= 0) return;
+
+    final scrollRatio = _previewScrollController.offset / previewMax;
+    final editorMax = _editorScrollController.position.maxScrollExtent;
+    final targetOffset = (scrollRatio * editorMax).clamp(0.0, editorMax);
+
+    _isSyncingScroll = true;
+    _editorScrollController.jumpTo(targetOffset);
+    _isSyncingScroll = false;
   }
 
   @override
@@ -144,6 +189,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     _textController.removeListener(_onSelectionChanged);
     _textController.dispose();
     _tabController.dispose();
+    _editorScrollController.removeListener(_onEditorScroll);
+    _previewScrollController.removeListener(_onPreviewScroll);
+    _editorScrollController.dispose();
+    _previewScrollController.dispose();
     super.dispose();
   }
 
@@ -793,6 +842,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       padding: const EdgeInsets.all(24.0),
       child: TextField(
         controller: _textController,
+        scrollController: _editorScrollController,
         onChanged: _onTextChanged,
         maxLines: null,
         expands: true,
@@ -822,6 +872,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       color: colorScheme.surface,
       child: Markdown(
         data: content,
+        controller: _previewScrollController,
         selectable: true,
         padding: const EdgeInsets.all(24.0),
         styleSheet: MarkdownStyleSheet(
