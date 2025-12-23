@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../file_io/providers/file_operations_provider.dart';
 import '../providers/document_provider.dart';
+import '../widgets/line_highlight_controller.dart';
 
 /// Intent for toggling the preview pane
 class _TogglePreviewIntent extends Intent {
@@ -73,7 +74,7 @@ class EditorScreen extends ConsumerStatefulWidget {
 
 class _EditorScreenState extends ConsumerState<EditorScreen>
     with SingleTickerProviderStateMixin {
-  late final TextEditingController _textController;
+  late final LineHighlightController _textController;
   late final TabController _tabController;
 
   /// Breakpoint for switching between split view and tab view
@@ -94,12 +95,53 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     _tabController = TabController(length: 2, vsync: this);
 
     // Initialize controller with current document content
+    // Colors will be updated in didChangeDependencies when context is available
     final initialContent = ref.read(documentProvider).content;
-    _textController = TextEditingController(text: initialContent);
+    _textController = LineHighlightController(
+      text: initialContent,
+      activeLineColor: Colors.white, // Placeholder, updated in didChangeDependencies
+      inactiveLineColor: Colors.grey,
+      baseStyle: const TextStyle(fontSize: 15),
+    );
+
+    // Listen to selection changes to update highlighting
+    _textController.addListener(_onSelectionChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateControllerColors();
+  }
+
+  /// Updates the controller colors based on current theme
+  void _updateControllerColors() {
+    final colorScheme = Theme.of(context).colorScheme;
+    final baseStyle = GoogleFonts.firaCode(
+      fontSize: 15,
+      height: 1.6,
+    );
+
+    _textController.updateColors(
+      activeLineColor: colorScheme.onSurface,
+      inactiveLineColor: colorScheme.onSurface.withOpacity(0.5),
+    );
+    _textController.updateStyle(baseStyle);
+  }
+
+  /// Called when selection changes to trigger re-highlight
+  void _onSelectionChanged() {
+    // The controller's buildTextSpan will be called automatically
+    // when the TextField rebuilds, but we need to ensure it happens
+    // by marking the widget as needing a rebuild
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
+    _textController.removeListener(_onSelectionChanged);
     _textController.dispose();
     _tabController.dispose();
     super.dispose();
