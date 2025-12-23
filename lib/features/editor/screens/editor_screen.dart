@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../providers/document_provider.dart';
+
+/// Intent for toggling the preview pane
+class _TogglePreviewIntent extends Intent {
+  const _TogglePreviewIntent();
+}
 
 /// The main editor screen with responsive split/tab layout
 class EditorScreen extends ConsumerStatefulWidget {
@@ -51,6 +57,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     ref.read(documentProvider.notifier).updateContent(value);
   }
 
+  /// Toggle the preview pane visibility
+  void _togglePreview() {
+    setState(() {
+      _isPreviewCollapsed = !_isPreviewCollapsed;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     // Watch the document state to sync if loaded externally
@@ -64,16 +77,43 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWideScreen = constraints.maxWidth >= _splitViewBreakpoint;
-
-        if (isWideScreen) {
-          return _buildSplitView(documentState.content, constraints.maxWidth);
-        } else {
-          return _buildTabView(documentState.content);
-        }
+    // Wrap with keyboard shortcuts
+    return Shortcuts(
+      shortcuts: <ShortcutActivator, Intent>{
+        // Ctrl+Shift+P to toggle preview
+        const SingleActivator(
+          LogicalKeyboardKey.keyP,
+          control: true,
+          shift: true,
+        ): const _TogglePreviewIntent(),
       },
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          _TogglePreviewIntent: CallbackAction<_TogglePreviewIntent>(
+            onInvoke: (_) {
+              _togglePreview();
+              return null;
+            },
+          ),
+        },
+        child: Focus(
+          autofocus: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isWideScreen = constraints.maxWidth >= _splitViewBreakpoint;
+
+              if (isWideScreen) {
+                return _buildSplitView(
+                  documentState.content,
+                  constraints.maxWidth,
+                );
+              } else {
+                return _buildTabView(documentState.content);
+              }
+            },
+          ),
+        ),
+      ),
     );
   }
 
@@ -81,23 +121,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
   Widget _buildSplitView(String content, double totalWidth) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    // If preview is collapsed, show only editor with expand button
+    // If preview is collapsed, show only editor
     if (_isPreviewCollapsed) {
-      return Stack(
-        children: [
-          _buildEditorPane(),
-          // Expand button on the right edge
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            child: _buildCollapseExpandHandle(
-              isCollapsed: true,
-              colorScheme: colorScheme,
-            ),
-          ),
-        ],
-      );
+      return _wrapWithContextMenu(_buildEditorPane());
     }
 
     // Calculate pane widths based on split ratio
@@ -109,36 +135,77 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     );
     final previewWidth = availableWidth - editorWidth;
 
-    return Row(
-      children: [
-        // Editor pane (left)
-        SizedBox(
-          width: editorWidth,
-          child: _buildEditorPane(),
-        ),
-        // Resizable divider
-        _buildResizableDivider(totalWidth, colorScheme),
-        // Preview pane (right) with collapse button
-        SizedBox(
-          width: previewWidth,
-          child: Stack(
+    return _wrapWithContextMenu(
+      Row(
+        children: [
+          // Editor pane (left)
+          SizedBox(
+            width: editorWidth,
+            child: _buildEditorPane(),
+          ),
+          // Resizable divider
+          _buildResizableDivider(totalWidth, colorScheme),
+          // Preview pane (right)
+          SizedBox(
+            width: previewWidth,
+            child: _buildPreviewPane(content),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Wraps a widget with a context menu for editor actions
+  Widget _wrapWithContextMenu(Widget child) {
+    return GestureDetector(
+      onSecondaryTapDown: (details) {
+        _showContextMenu(details.globalPosition);
+      },
+      child: child,
+    );
+  }
+
+  /// Shows the context menu at the given position
+  void _showContextMenu(Offset position) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        position.dx,
+        position.dy,
+        position.dx,
+        position.dy,
+      ),
+      items: [
+        PopupMenuItem<String>(
+          value: 'toggle_preview',
+          child: Row(
             children: [
-              _buildPreviewPane(content),
-              // Collapse button on the left edge of preview
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                child: _buildCollapseExpandHandle(
-                  isCollapsed: false,
-                  colorScheme: colorScheme,
+              Icon(
+                _isPreviewCollapsed ? Icons.visibility : Icons.visibility_off,
+                size: 18,
+                color: colorScheme.onSurface,
+              ),
+              const SizedBox(width: 12),
+              Text(_isPreviewCollapsed ? 'Show Preview' : 'Hide Preview'),
+              const Spacer(),
+              Text(
+                'Ctrl+Shift+P',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colorScheme.onSurface.withOpacity(0.5),
                 ),
               ),
             ],
           ),
         ),
       ],
-    );
+    ).then((value) {
+      if (value == 'toggle_preview') {
+        _togglePreview();
+      }
+    });
   }
 
   /// Builds the draggable divider for resizing panes
@@ -165,44 +232,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
               decoration: BoxDecoration(
                 color: colorScheme.outlineVariant.withOpacity(0.5),
                 borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Builds the collapse/expand handle on the edge of panes
-  Widget _buildCollapseExpandHandle({
-    required bool isCollapsed,
-    required ColorScheme colorScheme,
-  }) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _isPreviewCollapsed = !_isPreviewCollapsed;
-          });
-        },
-        child: Container(
-          width: 24,
-          color: Colors.transparent,
-          child: Center(
-            child: Container(
-              width: 20,
-              height: 48,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withOpacity(0.8),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Icon(
-                isCollapsed
-                    ? Icons.chevron_left_rounded
-                    : Icons.chevron_right_rounded,
-                size: 18,
-                color: colorScheme.onSurfaceVariant,
               ),
             ),
           ),
