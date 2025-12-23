@@ -1,0 +1,249 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../providers/document_provider.dart';
+
+/// The main editor screen with responsive split/tab layout
+class EditorScreen extends ConsumerStatefulWidget {
+  const EditorScreen({super.key});
+
+  @override
+  ConsumerState<EditorScreen> createState() => _EditorScreenState();
+}
+
+class _EditorScreenState extends ConsumerState<EditorScreen>
+    with SingleTickerProviderStateMixin {
+  late final TextEditingController _textController;
+  late final TabController _tabController;
+
+  /// Breakpoint for switching between split view and tab view
+  static const double _splitViewBreakpoint = 800.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+
+    // Initialize controller with current document content
+    final initialContent = ref.read(documentProvider).content;
+    _textController = TextEditingController(text: initialContent);
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  void _onTextChanged(String value) {
+    ref.read(documentProvider.notifier).updateContent(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Watch the document state to sync if loaded externally
+    final documentState = ref.watch(documentProvider);
+
+    // Sync controller if content changed externally (e.g., file load)
+    if (_textController.text != documentState.content) {
+      _textController.text = documentState.content;
+      _textController.selection = TextSelection.collapsed(
+        offset: documentState.content.length,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWideScreen = constraints.maxWidth >= _splitViewBreakpoint;
+
+        if (isWideScreen) {
+          return _buildSplitView(documentState.content);
+        } else {
+          return _buildTabView(documentState.content);
+        }
+      },
+    );
+  }
+
+  /// Desktop/wide layout: side-by-side split view
+  Widget _buildSplitView(String content) {
+    return Row(
+      children: [
+        // Editor pane (left)
+        Expanded(
+          child: _buildEditorPane(),
+        ),
+        // Subtle divider
+        VerticalDivider(
+          width: 1,
+          thickness: 1,
+          color: Theme.of(context).dividerColor.withOpacity(0.3),
+        ),
+        // Preview pane (right)
+        Expanded(
+          child: _buildPreviewPane(content),
+        ),
+      ],
+    );
+  }
+
+  /// Mobile/narrow layout: tabbed view
+  Widget _buildTabView(String content) {
+    return Column(
+      children: [
+        // Tab bar
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          elevation: 1,
+          child: TabBar(
+            controller: _tabController,
+            tabs: const [
+              Tab(text: 'Edit'),
+              Tab(text: 'Preview'),
+            ],
+            labelColor: Theme.of(context).colorScheme.primary,
+            unselectedLabelColor:
+                Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+            indicatorColor: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+        // Tab content
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              _buildEditorPane(),
+              _buildPreviewPane(content),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The text input area - clean, distraction-free
+  Widget _buildEditorPane() {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      color: colorScheme.surface,
+      padding: const EdgeInsets.all(24.0),
+      child: TextField(
+        controller: _textController,
+        onChanged: _onTextChanged,
+        maxLines: null,
+        expands: true,
+        textAlignVertical: TextAlignVertical.top,
+        style: GoogleFonts.firaCode(
+          fontSize: 15,
+          height: 1.6,
+          color: colorScheme.onSurface,
+        ),
+        cursorColor: colorScheme.primary,
+        decoration: InputDecoration.collapsed(
+          hintText: 'Start writing...',
+          hintStyle: GoogleFonts.firaCode(
+            fontSize: 15,
+            color: colorScheme.onSurface.withOpacity(0.4),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The Markdown preview area
+  Widget _buildPreviewPane(String content) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      color: colorScheme.surface,
+      child: Markdown(
+        data: content,
+        selectable: true,
+        padding: const EdgeInsets.all(24.0),
+        styleSheet: MarkdownStyleSheet(
+          // Headers
+          h1: GoogleFonts.merriweather(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onSurface,
+            height: 1.4,
+          ),
+          h2: GoogleFonts.merriweather(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: colorScheme.onSurface,
+            height: 1.4,
+          ),
+          h3: GoogleFonts.merriweather(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: colorScheme.onSurface,
+            height: 1.4,
+          ),
+          h4: GoogleFonts.merriweather(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: colorScheme.onSurface,
+            height: 1.4,
+          ),
+          // Body text
+          p: GoogleFonts.merriweather(
+            fontSize: 16,
+            color: colorScheme.onSurface,
+            height: 1.7,
+          ),
+          // Links
+          a: GoogleFonts.merriweather(
+            fontSize: 16,
+            color: colorScheme.primary,
+            decoration: TextDecoration.underline,
+          ),
+          // Code
+          code: GoogleFonts.firaCode(
+            fontSize: 14,
+            backgroundColor: colorScheme.surfaceContainerHighest,
+            color: colorScheme.onSurface,
+          ),
+          codeblockDecoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          // Blockquote
+          blockquote: GoogleFonts.merriweather(
+            fontSize: 16,
+            fontStyle: FontStyle.italic,
+            color: colorScheme.onSurface.withOpacity(0.8),
+            height: 1.7,
+          ),
+          blockquoteDecoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(
+                color: colorScheme.primary.withOpacity(0.5),
+                width: 4,
+              ),
+            ),
+          ),
+          blockquotePadding: const EdgeInsets.only(left: 16),
+          // Lists
+          listBullet: GoogleFonts.merriweather(
+            fontSize: 16,
+            color: colorScheme.onSurface,
+          ),
+          // Horizontal rule
+          horizontalRuleDecoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: colorScheme.outline.withOpacity(0.3),
+                width: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

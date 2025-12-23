@@ -1,0 +1,38 @@
+name: bartleby
+description: "Bartleby - A minimalist Markdown editor. Prefer not to."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.6.1
+
+  # Markdown
+  flutter_markdown: ^0.7.6
+
+  # File Operations
+  file_picker: ^10.3.8
+  path_provider: ^2.1.5
+
+  # Settings Persistence
+  shared_preferences: ^2.3.5
+
+  # Typography
+  google_fonts: ^6.2.1
+
+  # Window Management (Desktop)
+  window_manager: ^0.4.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
