@@ -21,6 +21,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
   /// Breakpoint for switching between split view and tab view
   static const double _splitViewBreakpoint = 800.0;
 
+  /// Minimum width for each pane
+  static const double _minPaneWidth = 200.0;
+
+  /// Split ratio (0.0 to 1.0) - represents editor width proportion
+  double _splitRatio = 0.5;
+
+  /// Whether the preview pane is collapsed
+  bool _isPreviewCollapsed = false;
+
   @override
   void initState() {
     super.initState();
@@ -60,7 +69,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
         final isWideScreen = constraints.maxWidth >= _splitViewBreakpoint;
 
         if (isWideScreen) {
-          return _buildSplitView(documentState.content);
+          return _buildSplitView(documentState.content, constraints.maxWidth);
         } else {
           return _buildTabView(documentState.content);
         }
@@ -68,25 +77,137 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     );
   }
 
-  /// Desktop/wide layout: side-by-side split view
-  Widget _buildSplitView(String content) {
+  /// Desktop/wide layout: side-by-side split view with resizable divider
+  Widget _buildSplitView(String content, double totalWidth) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    // If preview is collapsed, show only editor with expand button
+    if (_isPreviewCollapsed) {
+      return Stack(
+        children: [
+          _buildEditorPane(),
+          // Expand button on the right edge
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            child: _buildCollapseExpandHandle(
+              isCollapsed: true,
+              colorScheme: colorScheme,
+            ),
+          ),
+        ],
+      );
+    }
+
+    // Calculate pane widths based on split ratio
+    final dividerWidth = 8.0;
+    final availableWidth = totalWidth - dividerWidth;
+    final editorWidth = (availableWidth * _splitRatio).clamp(
+      _minPaneWidth,
+      availableWidth - _minPaneWidth,
+    );
+    final previewWidth = availableWidth - editorWidth;
+
     return Row(
       children: [
         // Editor pane (left)
-        Expanded(
+        SizedBox(
+          width: editorWidth,
           child: _buildEditorPane(),
         ),
-        // Subtle divider
-        VerticalDivider(
-          width: 1,
-          thickness: 1,
-          color: Theme.of(context).dividerColor.withOpacity(0.3),
-        ),
-        // Preview pane (right)
-        Expanded(
-          child: _buildPreviewPane(content),
+        // Resizable divider
+        _buildResizableDivider(totalWidth, colorScheme),
+        // Preview pane (right) with collapse button
+        SizedBox(
+          width: previewWidth,
+          child: Stack(
+            children: [
+              _buildPreviewPane(content),
+              // Collapse button on the left edge of preview
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: _buildCollapseExpandHandle(
+                  isCollapsed: false,
+                  colorScheme: colorScheme,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  /// Builds the draggable divider for resizing panes
+  Widget _buildResizableDivider(double totalWidth, ColorScheme colorScheme) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      child: GestureDetector(
+        onHorizontalDragUpdate: (details) {
+          setState(() {
+            final newRatio = _splitRatio + (details.delta.dx / totalWidth);
+            // Clamp to ensure minimum pane widths
+            final minRatio = _minPaneWidth / totalWidth;
+            final maxRatio = 1.0 - minRatio;
+            _splitRatio = newRatio.clamp(minRatio, maxRatio);
+          });
+        },
+        child: Container(
+          width: 8,
+          color: Colors.transparent,
+          child: Center(
+            child: Container(
+              width: 4,
+              margin: const EdgeInsets.symmetric(vertical: 48),
+              decoration: BoxDecoration(
+                color: colorScheme.outlineVariant.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Builds the collapse/expand handle on the edge of panes
+  Widget _buildCollapseExpandHandle({
+    required bool isCollapsed,
+    required ColorScheme colorScheme,
+  }) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _isPreviewCollapsed = !_isPreviewCollapsed;
+          });
+        },
+        child: Container(
+          width: 24,
+          color: Colors.transparent,
+          child: Center(
+            child: Container(
+              width: 20,
+              height: 48,
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest.withOpacity(0.8),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Icon(
+                isCollapsed
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
