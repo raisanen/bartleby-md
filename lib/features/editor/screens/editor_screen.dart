@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../file_io/providers/file_operations_provider.dart';
 import '../providers/document_provider.dart';
+import '../widgets/highlighted_markdown_preview.dart';
 import '../widgets/line_highlight_controller.dart';
 
 /// Intent for toggling the preview pane
@@ -81,6 +81,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
 
   /// Flag to prevent infinite scroll sync loops
   bool _isSyncingScroll = false;
+
+  /// Current line number in the editor (0-based)
+  int _currentLineNumber = 0;
 
   /// Breakpoint for switching between split view and tab view
   static const double _splitViewBreakpoint = 800.0;
@@ -174,14 +177,43 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     _textController.updateStyle(baseStyle);
   }
 
-  /// Called when selection changes to trigger re-highlight
+  /// Called when selection changes to trigger re-highlight and sync preview
   void _onSelectionChanged() {
+    // Calculate current line number
+    final text = _textController.text;
+    final cursorPosition = _textController.selection.baseOffset;
+    if (cursorPosition >= 0 && cursorPosition <= text.length) {
+      final textBeforeCursor = text.substring(0, cursorPosition);
+      _currentLineNumber = '\n'.allMatches(textBeforeCursor).length;
+    }
+
     // The controller's buildTextSpan will be called automatically
     // when the TextField rebuilds, but we need to ensure it happens
     // by marking the widget as needing a rebuild
     if (mounted) {
       setState(() {});
+      _syncPreviewToCursor();
     }
+  }
+
+  /// Sync the preview scroll position to match the cursor's line position
+  void _syncPreviewToCursor() {
+    if (!_previewScrollController.hasClients) return;
+
+    final text = _textController.text;
+    if (text.isEmpty) return;
+
+    final totalLines = '\n'.allMatches(text).length + 1;
+    if (totalLines <= 1) return;
+
+    // Calculate proportional position and scroll preview
+    final lineRatio = _currentLineNumber / (totalLines - 1);
+    final previewMax = _previewScrollController.position.maxScrollExtent;
+    final targetOffset = (lineRatio * previewMax).clamp(0.0, previewMax);
+
+    _isSyncingScroll = true;
+    _previewScrollController.jumpTo(targetOffset);
+    _isSyncingScroll = false;
   }
 
   @override
@@ -866,95 +898,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
 
   /// The Markdown preview area
   Widget _buildPreviewPane(String content) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      color: colorScheme.surface,
-      child: Markdown(
-        data: content,
-        controller: _previewScrollController,
-        selectable: true,
-        padding: const EdgeInsets.all(24.0),
-        styleSheet: MarkdownStyleSheet(
-          // Headers
-          h1: GoogleFonts.merriweather(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
-            height: 1.4,
-          ),
-          h2: GoogleFonts.merriweather(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
-            height: 1.4,
-          ),
-          h3: GoogleFonts.merriweather(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
-            height: 1.4,
-          ),
-          h4: GoogleFonts.merriweather(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
-            height: 1.4,
-          ),
-          // Body text
-          p: GoogleFonts.merriweather(
-            fontSize: 16,
-            color: colorScheme.onSurface,
-            height: 1.7,
-          ),
-          // Links
-          a: GoogleFonts.merriweather(
-            fontSize: 16,
-            color: colorScheme.primary,
-            decoration: TextDecoration.underline,
-          ),
-          // Code
-          code: GoogleFonts.firaCode(
-            fontSize: 14,
-            backgroundColor: colorScheme.surfaceContainerHighest,
-            color: colorScheme.onSurface,
-          ),
-          codeblockDecoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          // Blockquote
-          blockquote: GoogleFonts.merriweather(
-            fontSize: 16,
-            fontStyle: FontStyle.italic,
-            color: colorScheme.onSurface.withOpacity(0.8),
-            height: 1.7,
-          ),
-          blockquoteDecoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: colorScheme.primary.withOpacity(0.5),
-                width: 4,
-              ),
-            ),
-          ),
-          blockquotePadding: const EdgeInsets.only(left: 16),
-          // Lists
-          listBullet: GoogleFonts.merriweather(
-            fontSize: 16,
-            color: colorScheme.onSurface,
-          ),
-          // Horizontal rule
-          horizontalRuleDecoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(
-                color: colorScheme.outline.withOpacity(0.3),
-                width: 1,
-              ),
-            ),
-          ),
-        ),
-      ),
+    return HighlightedMarkdownPreview(
+      content: content,
+      currentLineNumber: _currentLineNumber,
+      scrollController: _previewScrollController,
     );
   }
 }
