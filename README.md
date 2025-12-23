@@ -64,10 +64,14 @@ Bartleby embraces the "Prefer Not To" philosophy:
 ```bash
 # Install dependencies
 flutter pub get
+```
 
+```bash
 # Run on Windows
 flutter run -d windows
+```
 
+```bash
 # Run on Web
 flutter run -d chrome
 ```
