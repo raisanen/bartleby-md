@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../file_io/providers/file_operations_provider.dart';
+import '../../settings/providers/settings_provider.dart';
+import '../../settings/widgets/settings_dialog.dart';
 import '../providers/document_provider.dart';
 import '../widgets/highlighted_markdown_preview.dart';
 import '../widgets/line_highlight_controller.dart';
@@ -62,6 +64,11 @@ class _SaveAsIntent extends Intent {
 /// Intent for new document (Ctrl+N)
 class _NewDocumentIntent extends Intent {
   const _NewDocumentIntent();
+}
+
+/// Intent for opening settings (Ctrl+,)
+class _SettingsIntent extends Intent {
+  const _SettingsIntent();
 }
 
 /// The main editor screen with responsive split/tab layout
@@ -162,11 +169,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     _updateControllerColors();
   }
 
-  /// Updates the controller colors based on current theme
+  /// Updates the controller colors and style based on current theme and settings
   void _updateControllerColors() {
     final colorScheme = Theme.of(context).colorScheme;
-    final baseStyle = GoogleFonts.firaCode(
-      fontSize: 15,
+    final settings = ref.read(settingsProvider);
+    final baseStyle = GoogleFonts.getFont(
+      settings.editorFontFamily,
+      fontSize: settings.editorFontSize,
       height: 1.6,
     );
 
@@ -478,6 +487,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
           control: true,
           shift: true,
         ): const _SaveAsIntent(),
+        // Ctrl+, for settings
+        const SingleActivator(
+          LogicalKeyboardKey.comma,
+          control: true,
+        ): const _SettingsIntent(),
       },
       child: Actions(
         actions: <Type, Action<Intent>>{
@@ -544,6 +558,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
           _SaveAsIntent: CallbackAction<_SaveAsIntent>(
             onInvoke: (_) {
               _saveFileAs();
+              return null;
+            },
+          ),
+          _SettingsIntent: CallbackAction<_SettingsIntent>(
+            onInvoke: (_) {
+              showSettingsDialog(context);
               return null;
             },
           ),
@@ -868,6 +888,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
   /// The text input area - clean, distraction-free
   Widget _buildEditorPane() {
     final colorScheme = Theme.of(context).colorScheme;
+    final settings = ref.watch(settingsProvider);
 
     return Container(
       color: colorScheme.surface,
@@ -879,16 +900,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
         maxLines: null,
         expands: true,
         textAlignVertical: TextAlignVertical.top,
-        style: GoogleFonts.firaCode(
-          fontSize: 15,
+        style: GoogleFonts.getFont(
+          settings.editorFontFamily,
+          fontSize: settings.editorFontSize,
           height: 1.6,
           color: colorScheme.onSurface,
         ),
         cursorColor: colorScheme.primary,
         decoration: InputDecoration.collapsed(
           hintText: 'Start writing...',
-          hintStyle: GoogleFonts.firaCode(
-            fontSize: 15,
+          hintStyle: GoogleFonts.getFont(
+            settings.editorFontFamily,
+            fontSize: settings.editorFontSize,
             color: colorScheme.onSurface.withOpacity(0.4),
           ),
         ),
@@ -898,10 +921,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
 
   /// The Markdown preview area
   Widget _buildPreviewPane(String content) {
+    final settings = ref.watch(settingsProvider);
+
     return HighlightedMarkdownPreview(
       content: content,
       currentLineNumber: _currentLineNumber,
       scrollController: _previewScrollController,
+      previewFontFamily: settings.previewFontFamily,
     );
   }
 }

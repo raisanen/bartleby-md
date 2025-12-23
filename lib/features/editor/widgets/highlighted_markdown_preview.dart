@@ -22,6 +22,7 @@ class HighlightedMarkdownPreview extends StatelessWidget {
     required this.content,
     required this.currentLineNumber,
     required this.scrollController,
+    this.previewFontFamily = 'Merriweather',
   });
 
   /// The raw markdown content
@@ -32,6 +33,9 @@ class HighlightedMarkdownPreview extends StatelessWidget {
 
   /// Scroll controller for synchronized scrolling
   final ScrollController scrollController;
+
+  /// Font family for the preview text
+  final String previewFontFamily;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +57,7 @@ class HighlightedMarkdownPreview extends StatelessWidget {
             content: block.content,
             isActive: isActive,
             colorScheme: colorScheme,
+            fontFamily: previewFontFamily,
           );
         },
       ),
@@ -122,11 +127,13 @@ class _HighlightedBlock extends StatelessWidget {
     required this.content,
     required this.isActive,
     required this.colorScheme,
+    required this.fontFamily,
   });
 
   final String content;
   final bool isActive;
   final ColorScheme colorScheme;
+  final String fontFamily;
 
   @override
   Widget build(BuildContext context) {
@@ -159,38 +166,44 @@ class _HighlightedBlock extends StatelessWidget {
   MarkdownStyleSheet _buildStyleSheet() {
     return MarkdownStyleSheet(
       // Headers
-      h1: GoogleFonts.merriweather(
+      h1: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 28,
         fontWeight: FontWeight.bold,
         color: colorScheme.onSurface,
         height: 1.4,
       ),
-      h2: GoogleFonts.merriweather(
+      h2: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 24,
         fontWeight: FontWeight.bold,
         color: colorScheme.onSurface,
         height: 1.4,
       ),
-      h3: GoogleFonts.merriweather(
+      h3: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 20,
         fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
         height: 1.4,
       ),
-      h4: GoogleFonts.merriweather(
+      h4: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 18,
         fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
         height: 1.4,
       ),
       // Body text
-      p: GoogleFonts.merriweather(
+      p: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 16,
         color: colorScheme.onSurface,
         height: 1.7,
       ),
       // Links
-      a: GoogleFonts.merriweather(
+      a: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 16,
         color: colorScheme.primary,
         decoration: TextDecoration.underline,
@@ -206,7 +219,8 @@ class _HighlightedBlock extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       // Blockquote
-      blockquote: GoogleFonts.merriweather(
+      blockquote: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 16,
         fontStyle: FontStyle.italic,
         color: colorScheme.onSurface.withOpacity(0.8),
@@ -222,7 +236,8 @@ class _HighlightedBlock extends StatelessWidget {
       ),
       blockquotePadding: const EdgeInsets.only(left: 16),
       // Lists
-      listBullet: GoogleFonts.merriweather(
+      listBullet: GoogleFonts.getFont(
+        fontFamily,
         fontSize: 16,
         color: colorScheme.onSurface,
       ),

@@ -18,8 +18,15 @@ Bartleby embraces the "Prefer Not To" philosophy:
 - Clean, distraction-free writing environment
 - Live Markdown preview (split view on desktop, tabs on mobile)
 - Resizable preview pane with drag handle
-- Current line highlighting (text color, not background)
-- Fira Code font for editing, Merriweather for preview
+- Current line highlighting in both editor and preview
+- Synchronized scrolling between editor and preview
+- Customizable typography (fonts and sizes)
+
+### Settings (`Ctrl+,`)
+- **Editor Font**: Fira Code, JetBrains Mono, Roboto Mono, Source Code Pro
+- **Preview Font**: Merriweather, Roboto Slab, Lato, Open Sans
+- **Font Size**: Adjustable (10-32px)
+- Settings persist across sessions
 
 ### Themes
 - **Bartleby Light** — Clean, minimal light theme
@@ -44,6 +51,7 @@ Bartleby embraces the "Prefer Not To" philosophy:
 | `Ctrl+K` | Insert link |
 | `Ctrl+1` to `Ctrl+6` | Headings |
 | `Ctrl+Shift+P` | Toggle preview |
+| `Ctrl+,` | Settings |
 
 *Right-click for context menu with all options.*
 

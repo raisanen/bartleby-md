@@ -65,3 +65,43 @@ Please refer to BARTLEBY_CONTEXT.md and help me implement the following:
         - Ctrl+Shift+S: Force "Save As".
 
 *Constraint*: Ensure the shortcut logic detects the platform (macOS uses Command, Windows uses Control) so it feels native.
+
+---
+
+I need to add a Settings System so the user can customize the typography.
+
+Please refer to BARTLEBY_CONTEXT.md (specifically the use of Riverpod and Google Fonts) and help me implement the following:
+
+1. State Management & Persistence (lib/features/settings/providers/settings_provider.dart):
+
+    - Create a StateNotifier (or Notifier) called SettingsNotifier that holds a SettingsState class.
+
+    - Properties: editorFontSize (double), editorFontFamily (String), previewFontFamily (String).
+
+    - Persistence: Use shared_preferences to load these values on startup and save them whenever they change.
+
+    - Defaults: 16.0 size, 'Fira Code' for editor, 'Merriweather' for preview.
+
+2. Curated Font List:
+
+    - Define a separate const list of available fonts. Do not list all Google Fonts.
+
+    - Mono options: Fira Code, JetBrains Mono, Roboto Mono, Source Code Pro.
+
+    - Serif/Sans options: Merriweather, Roboto Slab, Lato, Open Sans.
+
+3. The UI (lib/features/settings/widgets/settings_dialog.dart):
+
+    - Create a clean, simple Dialog widget.
+
+    - Include Dropdowns for Font Families and a Slider (or +/- buttons) for Font Size.
+
+    - Updates should happen in real-time (user changes dropdown -> provider updates -> UI updates).
+
+4. Integration:
+
+    -Update editor_screen.dart to watch the settingsProvider. Apply the selected Google Font and size to the TextField and the Markdown Preview.
+
+    - Add a keyboard shortcut Ctrl+, (Cmd+, on Mac) to open this SettingsDialog.
+
+**Constraint**: Keep the code for the Settings Dialog simple. No complex tabs. Just a clean column of options.
